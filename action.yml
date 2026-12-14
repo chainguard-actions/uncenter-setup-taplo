@@ -28,40 +28,38 @@ runs:
     - name: Install Taplo
       shell: bash
       env:
-        TAPLO_RUNNER_OS: ${{ runner.os }}
-        TAPLO_RUNNER_ARCH: ${{ runner.arch }}
         TAPLO_VERSION: ${{ inputs.version }}
       run: |
         SUDO="sudo"
         LOCATION="/usr/local/bin/taplo"
 
-        case "$TAPLO_RUNNER_OS" in
+        case "$RUNNER_OS" in
           "Linux")
-            RUNNER_OS="linux"
+            TAPLO_OS="linux"
             ;;
           "Windows")
-            RUNNER_OS="windows"
+            TAPLO_OS="windows"
             SUDO=""
             LOCATION="C:\\Program Files\\taplo\\bin\\taplo.exe"
             mkdir -p "C:\\Program Files\\taplo\\bin\\"
             ;;
           "macOS")
-            RUNNER_OS="darwin"
+            TAPLO_OS="darwin"
             ;;
         esac
-        case "$TAPLO_RUNNER_ARCH" in
+        case "$RUNNER_ARCH" in
           "X86" | "X64")
-            RUNNER_ARCH="x86_64"
+            TAPLO_ARCH="x86_64"
             ;;
           "ARM64")
-            RUNNER_ARCH="aarch64"
+            TAPLO_ARCH="aarch64"
             ;;
           *)
             echo "Unsupported architecture"
             exit 1
             ;;
         esac
-        curl -Ls "https://github.com/tamasfe/taplo/releases/download/${TAPLO_VERSION}/taplo-full-${RUNNER_OS}-${RUNNER_ARCH}.gz" | \
+        curl -Ls "https://github.com/tamasfe/taplo/releases/download/${TAPLO_VERSION}/taplo-full-${TAPLO_OS}-${TAPLO_ARCH}.gz" | \
         gzip -d > taplo && \
         chmod +x taplo && \
         ${SUDO} mv taplo "${LOCATION}"
