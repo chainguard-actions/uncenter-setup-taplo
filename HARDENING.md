@@ -4,19 +4,19 @@
 
 > This file was generated automatically by the hardening agent.
 
-**Policy SHA:** `d636be7e43ef829af6e853da6b3c7566db9f72fe`
+**Policy SHA:** `374911c4be584df24e6da57af2d990570ef0f859`
 
 **Test Policy SHA:** `843adf9e4b8f85d0c08b27b9d0b09dd094b54702`
 
 **Harden Agent Version:** `2`
 
-Action **uncenter--setup-taplo/v2** was hardened automatically. 2 finding(s) were identified and resolved across 2 iteration(s).
+Action **uncenter--setup-taplo/v2** was hardened automatically. 3 finding(s) were identified and resolved across 1 iteration(s).
 
 ## Findings Fixed
 
 ### script-injection (severity: high)
 
-Sub-rule (a): the 'Install Taplo' step puts GitHub expressions straight into its run: script: `case "${{ runner.os }}" in` (line 17), `case "${{ runner.arch }}" in` (line 35), and `curl -Ls "https://github.com/tamasfe/taplo/releases/download/${{ inputs.version }}/taplo-${RUNNER_OS}-${RUNNER_ARCH}.gz"` (line 47). The caller controls inputs.version, so a crafted value can inject shell commands. Fix: pass these values in through env: variables (e.g. TAPLO_VERSION) or use the built-in $RUNNER_OS/$RUNNER_ARCH, and reference them double-quoted.
+Rule (a): GitHub Actions expressions are placed straight into the 'Install Taplo' run: script. Offending lines: `case "${{ runner.os }}" in` (line 17), `case "${{ runner.arch }}" in` (line 35), and `curl -Ls "https://github.com/tamasfe/taplo/releases/download/${{ inputs.version }}/taplo-${RUNNER_OS}-${RUNNER_ARCH}.gz"` (line 47). The value of inputs.version comes from the calling workflow, so it can inject shell commands. Fix: pass these values in through env: (for example TAPLO_VERSION: ${{ inputs.version }}) and refer to them in double quotes as "$TAPLO_VERSION". For the OS and architecture, use the runner's own "$RUNNER_OS" and "$RUNNER_ARCH" variables. Read them before the script reassigns RUNNER_OS and RUNNER_ARCH, or copy them into new variable names first.
 
 Locations:
 
@@ -32,21 +32,65 @@ Locations:
 
 - `action.yml:47`
 
+### prior-fix (severity: high)
+
+Carried forward from this version's previous harden, which fixed it; fix it again unless the code no longer has the problem. The previous harden changed action.yml without recording a finding for it, and this analysis reported nothing there. Re-apply its security changes unless the code no longer needs them. The previous patch:
+```diff
+diff --git a/action.yml b/action.yml
+index dbdd82d..7aa868d 100644
+--- a/action.yml
++++ b/action.yml
+@@ -8,13 +8,17 @@ inputs:
+ runs:
+   using: "composite"
+   steps:
+     - name: Install Taplo
+       shell: bash
++      env:
++        TAPLO_VERSION: ${{ inputs.version }}
++        TAPLO_RUNNER_OS: ${{ runner.os }}
++        TAPLO_RUNNER_ARCH: ${{ runner.arch }}
+       run: |
+         SUDO="sudo"
+         LOCATION="/usr/local/bin/taplo"
+ 
+-        case "${{ runner.os }}" in
++        case "$TAPLO_RUNNER_OS" in
+           "Linux")
+             RUNNER_OS="linux"
+             ;;
+@@ -32,7 +36,7 @@ runs:
+             RUNNER_OS="darwin"
+             ;;
+         esac
+-        case "${{ runner.arch }}" in
++        case "$TAPLO_RUNNER_ARCH" in
+           "X86" | "X64")
+             RUNNER_ARCH="x86_64"
+             ;;
+@@ -44,7 +48,7 @@ runs:
+             exit 1
+             ;;
+         esac
+-        curl -Ls "https://github.com/tamasfe/taplo/releases/download/${{ inputs.version }}/taplo-${RUNNER_OS}-${RUNNER_ARCH}.gz" | \
++        curl -Ls "https://github.com/tamasfe/taplo/releases/download/${TAPLO_VERSION}/taplo-${RUNNER_OS}-${RUNNER_ARCH}.gz" | \
+         gzip -d > taplo && \
+         chmod +x taplo && \
+         ${SUDO} mv taplo "${LOCATION}"
+
+```
+
+Locations:
+
+- `action.yml`
+
 ## Iteration Notes
 
 ### Iteration 1
 
-**Fixes applied:** script-injection, static-inline-injection
+**Fixes applied:** script-injection, static-inline-injection, prior-fix
 
 **Notes:**
 
-In action.yml, inputs.version, runner.os and runner.arch now reach the 'Install Taplo' step through its env: block as TAPLO_VERSION, TAPLO_RUNNER_OS and TAPLO_RUNNER_ARCH. The script reads them as double-quoted shell variables. I didn't reuse the names RUNNER_OS/RUNNER_ARCH because the script overwrites those variables with lowercase values (for example 'linux', 'x86_64') to build the download URL. I haven't run the action after the change.
-
-### Iteration 2
-
-**Fixes applied:** script-injection
-
-**Notes:**
-
-Added env block with TAPLO_VERSION (inputs.version), TAPLO_RUNNER_OS (runner.os), TAPLO_RUNNER_ARCH (runner.arch); case statement now reads "$TAPLO_RUNNER_OS" so it doesn't conflict with the script's own RUNNER_OS assignment.
+I moved inputs.version, runner.os and runner.arch out of the 'Install Taplo' run: script in action.yml. They are now set in the step's env: block as TAPLO_VERSION, TAPLO_RUNNER_OS and TAPLO_RUNNER_ARCH, and the script reads them as quoted shell variables. The new names keep them separate from the script's own RUNNER_OS and RUNNER_ARCH, which it reassigns later. The step should behave exactly as before. This is the same change the previous harden made. I haven't run the action to check it.
 
